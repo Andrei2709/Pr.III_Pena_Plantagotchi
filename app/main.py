@@ -2,6 +2,7 @@ import json
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
+from urllib.parse import quote_plus
 from fastapi import FastAPI, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -36,14 +37,14 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Plantagotchi", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="Plantagotchi", version="0.3.0", lifespan=lifespan)
 
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
 
 @app.get("/", response_class=HTMLResponse)
-def home(request: Request):
+def home(request: Request, msg: str | None = None, alert: str = "success"):
     with get_connection() as conn:
         user = conn.execute("SELECT * FROM users WHERE id = 1").fetchone()
         rows = conn.execute(
@@ -58,6 +59,8 @@ def home(request: Request):
         context={
             "user": dict(user),
             "plants": plants,
+            "alert_msg": msg,
+            "alert_type": alert,
         },
     )
 
@@ -104,6 +107,44 @@ def add_plant_form(
         conn.commit()
 
     return RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@app.post("/plants/{plant_id}/water-ui")
+def water_plant_ui(plant_id: int):
+    result = water_plant_in_db(plant_id)
+    if not result:
+        return RedirectResponse(
+            url=f"/?msg={quote_plus('Planta nu a fost găsită.')}&alert=danger",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
+    if result["xp_change"] > 0:
+        text = f"💧 Ai udat planta „{result['plant_name']}” la timp! (+{result['xp_change']} XP)"
+        alert_type = "success"
+    else:
+        text = f"💧 Ai udat planta „{result['plant_name']}” cu întârziere ({result['xp_change']} XP)."
+        alert_type = "warning"
+
+    return RedirectResponse(
+        url=f"/?msg={quote_plus(text)}&alert={alert_type}",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@app.post("/plants/{plant_id}/bury-ui")
+def bury_plant_ui(plant_id: int, death_reason: str = Form("Uscare / Udare ratată")):
+    result = move_plant_to_cemetery(plant_id=plant_id, death_reason=death_reason)
+    if not result:
+        return RedirectResponse(
+            url=f"/?msg={quote_plus('Planta nu a fost găsită.')}&alert=danger",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
+    text = f"🪦 Planta „{result['name']}” a fost arhivată în Cimitir."
+    return RedirectResponse(
+        url=f"/?msg={quote_plus(text)}&alert=secondary",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
 
 
 @app.get("/health")
