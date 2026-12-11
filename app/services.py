@@ -1,0 +1,74 @@
+from datetime import date, timedelta
+from app.database import get_connection
+
+
+def calculate_watering_xp(
+    last_watered_str: str,
+    watering_frequency_days: int,
+    today: date | None = None,
+) -> int:
+    """Calculeaza variatia de XP la udare: +10 XP la timp, -5 XP la intarziere."""
+    current_date = today or date.today()
+    last_watered = date.fromisoformat(last_watered_str)
+    due_date = last_watered + timedelta(days=watering_frequency_days)
+
+    if current_date <= due_date:
+        return 10
+    return -5
+
+
+def water_plant_in_db(plant_id: int, today: date | None = None) -> dict | None:
+    """Actualizeaza ultima udare, inregistreaza in care_logs si modifica XP-ul."""
+    current_date = today or date.today()
+    today_iso = current_date.isoformat()
+
+    with get_connection() as conn:
+        plant = conn.execute(
+            "SELECT * FROM plants WHERE id = ? AND is_alive = 1",
+            (plant_id,),
+        ).fetchone()
+
+        if not plant:
+            return None
+
+        xp_change = calculate_watering_xp(
+            last_watered_str=plant["last_watered"],
+            watering_frequency_days=plant["watering_frequency_days"],
+            today=current_date,
+        )
+
+        # Actualizam data ultimei udari
+        conn.execute(
+            "UPDATE plants SET last_watered = ? WHERE id = ?",
+            (today_iso, plant_id),
+        )
+
+        # Salvam actiunea in istoricul care_logs
+        conn.execute(
+            """
+            INSERT INTO care_logs (plant_id, action, action_date, xp_change)
+            VALUES (?, ?, ?, ?)
+            """,
+            (plant_id, "Udare", today_iso, xp_change),
+        )
+
+        # Actualizam XP-ul utilizatorului (minim 0 XP)
+        user = conn.execute(
+            "SELECT xp FROM users WHERE id = ?", (plant["user_id"],)
+        ).fetchone()
+        new_xp = max(0, user["xp"] + xp_change)
+
+        conn.execute(
+            "UPDATE users SET xp = ? WHERE id = ?",
+            (new_xp, plant["user_id"]),
+        )
+
+        conn.commit()
+
+        return {
+            "plant_id": plant_id,
+            "plant_name": plant["name"],
+            "last_watered": today_iso,
+            "xp_change": xp_change,
+            "total_xp": new_xp,
+        }
