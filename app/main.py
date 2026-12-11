@@ -8,8 +8,18 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app.database import get_connection, init_db
-from app.schemas import PlantCreate, PlantResponse
-from app.services import enrich_plant_with_health, water_plant_in_db
+from app.schemas import (
+    CemeteryPlantResponse,
+    PlantBuryRequest,
+    PlantCreate,
+    PlantResponse,
+)
+from app.services import (
+    enrich_plant_with_health,
+    get_cemetery_plants,
+    move_plant_to_cemetery,
+    water_plant_in_db,
+)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_FILE = Path(__file__).resolve().parent / "plant_templates.json"
@@ -155,3 +165,20 @@ def water_plant_api(plant_id: int):
             detail="Planta nu a fost gasita sau nu mai este activa.",
         )
     return result
+
+
+@app.post("/plants/{plant_id}/bury", response_model=CemeteryPlantResponse)
+def bury_plant_api(plant_id: int, payload: PlantBuryRequest | None = None):
+    reason = payload.death_reason if payload else "Uscare / Udare ratată"
+    result = move_plant_to_cemetery(plant_id=plant_id, death_reason=reason)
+    if not result:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Planta nu a fost gasita sau este deja in Cimitir.",
+        )
+    return result
+
+
+@app.get("/api/cemetery", response_model=list[CemeteryPlantResponse])
+def list_cemetery_api():
+    return get_cemetery_plants()

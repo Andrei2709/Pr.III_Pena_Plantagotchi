@@ -123,3 +123,67 @@ def water_plant_in_db(plant_id: int, today: date | None = None) -> dict | None:
             "xp_change": xp_change,
             "total_xp": new_xp,
         }
+
+def move_plant_to_cemetery(
+    plant_id: int,
+    death_reason: str = "Uscare / Udare ratată",
+    today: date | None = None,
+) -> dict | None:
+    """Arhiveaza o planta activa in Cimitir (Soft Delete) si logheaza evenimentul."""
+    current_date = today or date.today()
+    today_iso = current_date.isoformat()
+    clean_reason = death_reason.strip() or "Uscare / Udare ratată"
+
+    with get_connection() as conn:
+        plant = conn.execute(
+            "SELECT * FROM plants WHERE id = ? AND is_alive = 1",
+            (plant_id,),
+        ).fetchone()
+
+        if not plant:
+            return None
+
+        conn.execute(
+            """
+            UPDATE plants
+            SET is_alive = 0, death_reason = ?, death_date = ?
+            WHERE id = ?
+            """,
+            (clean_reason, today_iso, plant_id),
+        )
+
+        conn.execute(
+            """
+            INSERT INTO care_logs (plant_id, action, action_date, xp_change)
+            VALUES (?, ?, ?, ?)
+            """,
+            (plant_id, f"Mutată în Cimitir ({clean_reason})", today_iso, 0),
+        )
+
+        conn.commit()
+
+        return {
+            "id": plant_id,
+            "name": plant["name"],
+            "species": plant["species"],
+            "last_watered": plant["last_watered"],
+            "death_reason": clean_reason,
+            "death_date": today_iso,
+        }
+
+
+def get_cemetery_plants() -> list[dict]:
+    """Returneaza toate plantele arhivate in Cimitir, ordonate descrescator dupa data."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, name, species, last_watered,
+                   COALESCE(death_reason, 'Necunoscut') AS death_reason,
+                   COALESCE(death_date, last_watered) AS death_date
+            FROM plants
+            WHERE is_alive = 0
+            ORDER BY death_date DESC, id DESC
+            """
+        ).fetchall()
+
+    return [dict(row) for row in rows]

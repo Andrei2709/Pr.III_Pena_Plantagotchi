@@ -29,3 +29,21 @@ class PlantResponse(BaseModel):
     health_status: str
     badge_color: str
     status_label: str
+
+
+class PlantBuryRequest(BaseModel):
+    death_reason: str = Field(
+        default="Uscare / Udare ratată",
+        min_length=1,
+        max_length=200,
+        examples=["Uscare din lipsa apei"],
+    )
+
+
+class CemeteryPlantResponse(BaseModel):
+    id: int
+    name: str
+    species: str
+    last_watered: str
+    death_reason: str
+    death_date: str
