@@ -2,6 +2,57 @@ from datetime import date, timedelta
 from app.database import get_connection
 
 
+def calculate_plant_health(
+    last_watered_str: str,
+    watering_frequency_days: int,
+    today: date | None = None,
+) -> dict:
+    """Calculeaza zilele ramase, data urmatoarei udari si statusul de sanatate."""
+    current_date = today or date.today()
+    last_watered = date.fromisoformat(last_watered_str)
+    next_watering_date = last_watered + timedelta(days=watering_frequency_days)
+    days_remaining = (next_watering_date - current_date).days
+
+    if days_remaining > 1:
+        status = "Optim"
+        badge_color = "success"
+        status_label = f"Mai sunt {days_remaining} zile"
+    elif days_remaining == 1:
+        status = "Optim"
+        badge_color = "success"
+        status_label = "Udare mâine"
+    elif days_remaining == 0:
+        status = "Însetat"
+        badge_color = "warning"
+        status_label = "De udat azi!"
+    else:
+        overdue = abs(days_remaining)
+        day_word = "zi" if overdue == 1 else "zile"
+        status = "Risc"
+        badge_color = "danger"
+        status_label = f"Întârziere {overdue} {day_word}"
+
+    return {
+        "next_watering_date": next_watering_date.isoformat(),
+        "days_remaining": days_remaining,
+        "health_status": status,
+        "badge_color": badge_color,
+        "status_label": status_label,
+    }
+
+
+def enrich_plant_with_health(plant_row: dict, today: date | None = None) -> dict:
+    """Ataseaza informatiile de sanatate la dictionarul unei plante."""
+    plant_dict = dict(plant_row)
+    health = calculate_plant_health(
+        last_watered_str=plant_dict["last_watered"],
+        watering_frequency_days=plant_dict["watering_frequency_days"],
+        today=today,
+    )
+    plant_dict.update(health)
+    return plant_dict
+
+
 def calculate_watering_xp(
     last_watered_str: str,
     watering_frequency_days: int,

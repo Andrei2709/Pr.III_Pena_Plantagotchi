@@ -24,3 +24,8 @@ class PlantResponse(BaseModel):
     light_requirement: str
     last_watered: str
     is_alive: bool
+    next_watering_date: str
+    days_remaining: int
+    health_status: str
+    badge_color: str
+    status_label: str

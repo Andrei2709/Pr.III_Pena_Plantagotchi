@@ -9,7 +9,7 @@ from fastapi.templating import Jinja2Templates
 
 from app.database import get_connection, init_db
 from app.schemas import PlantCreate, PlantResponse
-from app.services import water_plant_in_db
+from app.services import enrich_plant_with_health, water_plant_in_db
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_FILE = Path(__file__).resolve().parent / "plant_templates.json"
@@ -36,16 +36,18 @@ templates = Jinja2Templates(directory=BASE_DIR / "templates")
 def home(request: Request):
     with get_connection() as conn:
         user = conn.execute("SELECT * FROM users WHERE id = 1").fetchone()
-        plants = conn.execute(
+        rows = conn.execute(
             "SELECT * FROM plants WHERE is_alive = 1 ORDER BY id DESC"
         ).fetchall()
+
+    plants = [enrich_plant_with_health(dict(row)) for row in rows]
 
     return templates.TemplateResponse(
         request=request,
         name="index.html",
         context={
             "user": dict(user),
-            "plants": [dict(row) for row in plants],
+            "plants": plants,
         },
     )
 
@@ -131,7 +133,7 @@ def create_plant(plant: PlantCreate):
             "SELECT * FROM plants WHERE id = ?", (plant_id,)
         ).fetchone()
 
-    return dict(row)
+    return enrich_plant_with_health(dict(row))
 
 
 @app.get("/plants", response_model=list[PlantResponse])
@@ -141,7 +143,7 @@ def list_plants():
             "SELECT * FROM plants WHERE is_alive = 1 ORDER BY id DESC"
         ).fetchall()
 
-    return [dict(row) for row in rows]
+    return [enrich_plant_with_health(dict(row)) for row in rows]
 
 
 @app.post("/plants/{plant_id}/water")
