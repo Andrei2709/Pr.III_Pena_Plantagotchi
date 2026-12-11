@@ -2,13 +2,14 @@ import json
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
-from fastapi import FastAPI, Form, Request, status
+from fastapi import FastAPI, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app.database import get_connection, init_db
 from app.schemas import PlantCreate, PlantResponse
+from app.services import water_plant_in_db
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_FILE = Path(__file__).resolve().parent / "plant_templates.json"
@@ -25,7 +26,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Plantagotchi", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Plantagotchi", version="0.2.0", lifespan=lifespan)
 
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
@@ -141,3 +142,14 @@ def list_plants():
         ).fetchall()
 
     return [dict(row) for row in rows]
+
+
+@app.post("/plants/{plant_id}/water")
+def water_plant_api(plant_id: int):
+    result = water_plant_in_db(plant_id)
+    if not result:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Planta nu a fost gasita sau nu mai este activa.",
+        )
+    return result
