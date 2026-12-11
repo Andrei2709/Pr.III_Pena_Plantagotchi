@@ -20,3 +20,28 @@ body {
     border-radius: 12px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
 }
+
+.plant-card {
+    border: none;
+    border-radius: 14px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.07);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    border-left: 5px solid #2e7d32;
+}
+
+.plant-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.11);
+}
+
+.plant-card-success {
+    border-left-color: #198754;
+}
+
+.plant-card-warning {
+    border-left-color: #ffc107;
+}
+
+.plant-card-danger {
+    border-left-color: #dc3545;
+}
