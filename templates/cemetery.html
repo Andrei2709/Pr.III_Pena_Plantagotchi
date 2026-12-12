@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Cimitirul Plantelor — Plantagotchi{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h1 class="h3 mb-1 text-secondary">🪦 Cimitirul Plantelor</h1>
+        <p class="text-muted mb-0">Istoricul plantelor arhivate (Soft Delete) — datele lor rămân salvate în baza de date.</p>
+    </div>
+    <a href="/" class="btn btn-outline-success">
+        ← Înapoi la Grădină
+    </a>
+</div>
+
+{% if cemetery_plants %}
+<div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+    {% for plant in cemetery_plants %}
+    <div class="col">
+        <div class="card h-100 main-card bg-white border-start border-4 border-secondary">
+            <div class="card-body d-flex flex-column">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <h2 class="h5 card-title mb-0 fw-bold text-secondary">{{ plant.name }}</h2>
+                        <small class="text-muted">{{ plant.species }}</small>
+                    </div>
+                    <span class="badge bg-secondary">Arhivată</span>
+                </div>
+
+                <div class="my-3 p-2 rounded bg-light border">
+                    <div class="small text-muted">Motiv:</div>
+                    <div class="fw-semibold text-dark">{{ plant.death_reason }}</div>
+                </div>
+
+                <ul class="list-unstyled small text-muted mb-0 mt-auto">
+                    <li class="mb-1">💧 <strong>Ultima udare:</strong> {{ plant.last_watered }}</li>
+                    <li>📅 <strong>Data arhivării:</strong> {{ plant.death_date }}</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card main-card p-5 bg-white text-center">
+    <h2 class="h5 text-success mb-2">🌿 Cimitirul este gol!</h2>
+    <p class="text-muted small mb-3">Toate plantele tale sunt în viață și bine îngrijite.</p>
+    <div>
+        <a href="/" class="btn btn-success btn-sm">Vezi Grădina Mea</a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

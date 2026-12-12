@@ -223,3 +223,20 @@ def bury_plant_api(plant_id: int, payload: PlantBuryRequest | None = None):
 @app.get("/api/cemetery", response_model=list[CemeteryPlantResponse])
 def list_cemetery_api():
     return get_cemetery_plants()
+
+@app.get("/cemetery", response_class=HTMLResponse)
+def cemetery_page(request: Request):
+    with get_connection() as conn:
+        user = conn.execute("SELECT * FROM users WHERE id = 1").fetchone()
+
+    cemetery_plants = get_cemetery_plants()
+
+    return templates.TemplateResponse(
+        request=request,
+        name="cemetery.html",
+        context={
+            "user": dict(user),
+            "cemetery_plants": cemetery_plants,
+        },
+    )
+
