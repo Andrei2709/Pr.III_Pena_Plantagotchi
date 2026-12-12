@@ -3,15 +3,110 @@
 {% block title %}Grădina Mea — Plantagotchi{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <div>
         <h1 class="h3 mb-1 text-success">🌱 Grădina Mea</h1>
-        <p class="text-muted mb-0">Monitorizează hidratarea plantelor tale și câștigă XP.</p>
+        <p class="text-muted mb-0">Monitorizează hidratarea plantelor tale și avansează în nivel.</p>
     </div>
     <a href="/add" class="btn btn-success">
         + Adaugă Plantă
     </a>
 </div>
+
+<!-- Bara de progres nivel XP -->
+{% if level_info %}
+<div class="card main-card p-3 bg-white mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-1 small">
+        <span class="fw-semibold text-success">Nivel curent: {{ level_info.title }} ({{ level_info.xp }} XP)</span>
+        <span class="text-muted">
+            {% if level_info.next_xp %}
+                Mai ai nevoie de <strong>{{ level_info.xp_to_next }} XP</strong> până la pragul de {{ level_info.next_xp }} XP
+            {% else %}
+                Ai atins nivelul maxim! 🏆
+            {% endif %}
+        </span>
+    </div>
+        <div class="progress" style="height: 10px;">
+        <div
+            id="xpProgressBar"
+            class="progress-bar bg-success"
+            role="progressbar"
+            data-progress="{{ level_info.progress_percent }}"
+            aria-valuenow="{{ level_info.progress_percent }}"
+            aria-valuemin="0"
+            aria-valuemax="100"
+        ></div>
+    </div>
+</div>
+<script>
+    const xpBar = document.getElementById("xpProgressBar");
+    if (xpBar) {
+        xpBar.style.width = (xpBar.dataset.progress || 0) + "%";
+    }
+</script>
+{% endif %}
+
+
+<!-- Carduri KPI cu statistici -->
+{% if stats %}
+<div class="row row-cols-2 row-cols-lg-4 g-3 mb-4">
+    <div class="col">
+        <div class="card main-card p-3 bg-white h-100">
+            <div class="text-muted small">🌿 Plante active</div>
+            <div class="h4 fw-bold text-success mb-0 mt-1">{{ stats.active_count }}</div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card main-card p-3 bg-white h-100">
+            <div class="text-muted small">⚠️ Necesită atenție</div>
+            <div class="h4 fw-bold {% if stats.attention_needed > 0 %}text-danger{% else %}text-success{% endif %} mb-0 mt-1">
+                {{ stats.attention_needed }}
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card main-card p-3 bg-white h-100">
+            <div class="text-muted small">💧 Total udări</div>
+            <div class="h4 fw-bold text-primary mb-0 mt-1">{{ stats.total_waterings }}</div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card main-card p-3 bg-white h-100">
+            <div class="text-muted small">💚 Rată supraviețuire</div>
+            <div class="h4 fw-bold text-dark mb-0 mt-1">{{ stats.survival_rate }}%</div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Bara de cautare si filtrare -->
+<form method="get" action="/" class="card main-card p-3 bg-white mb-4">
+    <div class="row g-2 align-items-center">
+        <div class="col-md-5">
+            <input
+                type="text"
+                name="q"
+                class="form-control form-control-sm"
+                placeholder="🔍 Caută după nume sau specie..."
+                value="{{ search_query or '' }}"
+            >
+        </div>
+        <div class="col-md-4">
+            <select name="status" class="form-select form-select-sm">
+                <option value="all" {% if status_filter == 'all' %}selected{% endif %}>Toate statusurile</option>
+                <option value="Risc" {% if status_filter == 'Risc' %}selected{% endif %}>🔴 Risc (întârziate)</option>
+                <option value="Însetat" {% if status_filter == 'Însetat' %}selected{% endif %}>🟡 Însetat (de udat azi)</option>
+                <option value="Optim" {% if status_filter == 'Optim' %}selected{% endif %}>🟢 Optim</option>
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-success btn-sm flex-grow-1">Filtrează</button>
+            {% if search_query or (status_filter and status_filter != 'all') %}
+            <a href="/" class="btn btn-outline-secondary btn-sm">Reset</a>
+            {% endif %}
+        </div>
+    </div>
+</form>
 
 {% if alert_msg %}
 <div class="alert alert-{{ alert_type or 'success' }} alert-dismissible fade show shadow-sm" role="alert">
@@ -108,11 +203,18 @@
 </div>
 {% else %}
 <div class="card main-card p-5 bg-white text-center">
-    <h2 class="h5 text-muted mb-2">Nu ai încă nicio plantă activă în grădină.</h2>
-    <p class="text-muted small mb-3">Adaugă prima ta plantă folosind un șablon predefinit sau detalii personalizate.</p>
-    <div>
-        <a href="/add" class="btn btn-success">+ Adaugă prima plantă</a>
-    </div>
+    {% if search_query or (status_filter and status_filter != 'all') %}
+        <h2 class="h5 text-muted mb-2">Nicio plantă nu corespunde filtrelor selectate.</h2>
+        <div>
+            <a href="/" class="btn btn-outline-success btn-sm">Resetează filtrele</a>
+        </div>
+    {% else %}
+        <h2 class="h5 text-muted mb-2">Nu ai încă nicio plantă activă în grădină.</h2>
+        <p class="text-muted small mb-3">Adaugă prima ta plantă folosind un șablon predefinit sau asistentul AI.</p>
+        <div>
+            <a href="/add" class="btn btn-success">+ Adaugă prima plantă</a>
+        </div>
+    {% endif %}
 </div>
 {% endif %}
 {% endblock %}

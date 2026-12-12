@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Jurnal de Îngrijire — Plantagotchi{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h1 class="h3 mb-1 text-success">📜 Jurnal de Îngrijire</h1>
+        <p class="text-muted mb-0">Istoricul complet al udărilor, punctelor XP câștigate și arhivărilor din tabela <code>care_logs</code>.</p>
+    </div>
+    <a href="/" class="btn btn-outline-success">
+        ← Înapoi la Grădină
+    </a>
+</div>
+
+{% if logs %}
+<div class="card main-card p-4 bg-white">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Dată</th>
+                    <th>Plantă</th>
+                    <th>Acțiune</th>
+                    <th class="text-end">Variație XP</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr>
+                    <td class="text-muted small">{{ log.action_date }}</td>
+                    <td>
+                        <span class="fw-semibold">{{ log.plant_name }}</span>
+                        <span class="text-muted small">({{ log.plant_species }})</span>
+                        {% if not log.is_alive %}
+                        <span class="badge bg-secondary ms-1">În Cimitir</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ log.action }}</td>
+                    <td class="text-end">
+                        {% if log.xp_change > 0 %}
+                        <span class="badge bg-success">+{{ log.xp_change }} XP</span>
+                        {% elif log.xp_change < 0 %}
+                        <span class="badge bg-danger">{{ log.xp_change }} XP</span>
+                        {% else %}
+                        <span class="badge bg-light text-dark border">0 XP</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card main-card p-5 bg-white text-center">
+    <h2 class="h5 text-muted mb-2">Nu există încă înregistrări în jurnal.</h2>
+    <p class="text-muted small mb-3">Udă o plantă din grădină pentru a înregistra prima acțiune și a câștiga XP.</p>
+    <div>
+        <a href="/" class="btn btn-success btn-sm">Mergi la Grădină</a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
