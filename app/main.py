@@ -10,6 +10,8 @@ from fastapi.templating import Jinja2Templates
 
 from app.database import get_connection, init_db
 from app.schemas import (
+    AIPlantCareRequest,
+    AIPlantCareResponse,
     CemeteryPlantResponse,
     PlantBuryRequest,
     PlantCreate,
@@ -19,8 +21,10 @@ from app.services import (
     enrich_plant_with_health,
     get_cemetery_plants,
     move_plant_to_cemetery,
+    suggest_plant_care_with_ai,
     water_plant_in_db,
 )
+
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_FILE = Path(__file__).resolve().parent / "plant_templates.json"
@@ -239,4 +243,8 @@ def cemetery_page(request: Request):
             "cemetery_plants": cemetery_plants,
         },
     )
+
+@app.post("/api/ai/plant-care", response_model=AIPlantCareResponse)
+def ai_suggest_plant_care(payload: AIPlantCareRequest):
+    return suggest_plant_care_with_ai(payload.species)
 
