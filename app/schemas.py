@@ -47,3 +47,14 @@ class CemeteryPlantResponse(BaseModel):
     last_watered: str
     death_reason: str
     death_date: str
+
+class AIPlantCareRequest(BaseModel):
+    species: str = Field(..., min_length=2, max_length=100, examples=["Lavandă"])
+
+
+class AIPlantCareResponse(BaseModel):
+    species: str
+    watering_frequency_days: int
+    light_requirement: str
+    care_tip: str
+    source: str

@@ -8,15 +8,15 @@
         <div class="card main-card p-4 bg-white">
             <h1 class="h4 text-success mb-1">🌱 Adaugă o plantă nouă</h1>
             <p class="text-muted small mb-4">
-                Alege un șablon predefinit pentru completare automată sau introdu detaliile manual.
+                Alege un șablon rapid sau scrie numele plantei și lasă asistentul AI să îi determine nevoile.
             </p>
 
             <div class="mb-4 p-3 bg-light rounded border">
                 <label for="templateSelect" class="form-label fw-semibold">
-                    ✨ Șablon rapid (Autofill)
+                    📋 Șablon rapid din catalog (opțional)
                 </label>
                 <select id="templateSelect" class="form-select">
-                    <option value="">-- Alege o specie predefinită (opțional) --</option>
+                    <option value="">-- Alege o specie predefinită --</option>
                     {% for tpl in plant_templates %}
                     <option
                         value="{{ tpl.species }}"
@@ -37,8 +37,14 @@
                 </div>
 
                 <div class="mb-3">
-                    <label for="species" class="form-label fw-semibold">Specie</label>
-                    <input type="text" class="form-control" id="species" name="species" placeholder="ex: Cactus, Orhidee" required maxlength="100">
+                    <label for="species" class="form-label fw-semibold">Specie / Denumire plantă</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="species" name="species" placeholder="ex: Lavandă, Bonsai, Busuioc" required maxlength="100">
+                        <button type="button" id="aiSuggestBtn" class="btn btn-outline-success fw-semibold">
+                            ✨ Generează cu AI
+                        </button>
+                    </div>
+                    <div id="aiFeedback" class="form-text mt-2 d-none"></div>
                 </div>
 
                 <div class="row">
@@ -72,6 +78,7 @@
 </div>
 
 <script>
+    // Completare din dropdown-ul de sabloane JSON
     document.getElementById("templateSelect").addEventListener("change", function () {
         const selected = this.options[this.selectedIndex];
         if (!selected.value) return;
@@ -79,6 +86,48 @@
         document.getElementById("species").value = selected.dataset.species;
         document.getElementById("watering_frequency_days").value = selected.dataset.days;
         document.getElementById("light_requirement").value = selected.dataset.light;
+    });
+
+    // Completare inteligenta prin endpoint-ul AI (/api/ai/plant-care)
+    document.getElementById("aiSuggestBtn").addEventListener("click", async function () {
+        const speciesInput = document.getElementById("species");
+        const feedbackEl = document.getElementById("aiFeedback");
+        const species = speciesInput.value.trim();
+
+        if (species.length < 2) {
+            feedbackEl.className = "alert alert-warning py-2 px-3 small mt-2 mb-0";
+            feedbackEl.textContent = "Introdu mai întâi denumirea speciei (ex: Lavandă, Bonsai, Busuioc).";
+            return;
+        }
+
+        const originalBtnText = this.innerHTML;
+        this.disabled = true;
+        this.innerHTML = "⏳ Analizez...";
+
+        try {
+            const response = await fetch("/api/ai/plant-care", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ species: species })
+            });
+
+            if (!response.ok) {
+                throw new Error("Eroare la interogarea serviciului AI.");
+            }
+
+            const data = await response.json();
+            document.getElementById("watering_frequency_days").value = data.watering_frequency_days;
+            document.getElementById("light_requirement").value = data.light_requirement;
+
+            feedbackEl.className = "alert alert-success py-2 px-3 small mt-2 mb-0";
+            feedbackEl.innerHTML = `<strong>✨ Recomandare (${data.source}):</strong> Udare la <strong>${data.watering_frequency_days} zile</strong>, lumină <strong>${data.light_requirement}</strong>. <em>${data.care_tip}</em>`;
+        } catch (err) {
+            feedbackEl.className = "alert alert-danger py-2 px-3 small mt-2 mb-0";
+            feedbackEl.textContent = "Nu am putut obține recomandarea automată. Poți completa valorile manual.";
+        } finally {
+            this.disabled = false;
+            this.innerHTML = originalBtnText;
+        }
     });
 </script>
 {% endblock %}
