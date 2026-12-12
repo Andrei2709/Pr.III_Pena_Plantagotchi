@@ -335,3 +335,83 @@ def suggest_plant_care_with_ai(species_name: str) -> dict:
 
     print(f"[AI Fallback activat] Motiv: {last_error}")
     return _fallback_plant_care(species_name)
+
+def calculate_user_level(xp: int) -> dict:
+    """Calculeaza rangul gradinarului si progresul catre urmatorul nivel."""
+    levels = [
+        (0, "🌱 Începător", 30),
+        (30, "🌿 Grădinar Amator", 70),
+        (70, "🌳 Botanist", 150),
+        (150, "👑 Maestru al Junglei", None),
+    ]
+
+    current_title = levels[0][1]
+    min_xp = 0
+    next_xp = 30
+
+    for lvl_min, title, lvl_next in levels:
+        if xp >= lvl_min:
+            current_title = title
+            min_xp = lvl_min
+            next_xp = lvl_next
+
+    if next_xp is None:
+        progress_percent = 100
+        xp_to_next = 0
+    else:
+        span = next_xp - min_xp
+        earned = xp - min_xp
+        progress_percent = min(100, max(0, int((earned / span) * 100)))
+        xp_to_next = next_xp - xp
+
+    return {
+        "xp": xp,
+        "title": current_title,
+        "next_xp": next_xp,
+        "xp_to_next": xp_to_next,
+        "progress_percent": progress_percent,
+    }
+
+
+def get_garden_stats(enriched_plants: list[dict]) -> dict:
+    """Calculeaza indicatorii KPI ai gradinii din plantele active si baza de date."""
+    active_count = len(enriched_plants)
+    attention_needed = sum(
+        1 for p in enriched_plants if p["health_status"] in {"Însetat", "Risc"}
+    )
+
+    with get_connection() as conn:
+        total_waterings = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM care_logs WHERE action = 'Udare'"
+        ).fetchone()["cnt"]
+        cemetery_count = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM plants WHERE is_alive = 0"
+        ).fetchone()["cnt"]
+
+    total_ever = active_count + cemetery_count
+    survival_rate = round((active_count / total_ever) * 100) if total_ever > 0 else 100
+
+    return {
+        "active_count": active_count,
+        "attention_needed": attention_needed,
+        "total_waterings": total_waterings,
+        "survival_rate": survival_rate,
+    }
+
+
+def get_care_logs(limit: int = 50) -> list[dict]:
+    """Returneaza istoricul cronologic al actiunilor din care_logs."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT c.id, c.action, c.action_date, c.xp_change,
+                   p.name AS plant_name, p.species AS plant_species, p.is_alive
+            FROM care_logs c
+            JOIN plants p ON p.id = c.plant_id
+            ORDER BY c.action_date DESC, c.id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+
+    return [dict(row) for row in rows]

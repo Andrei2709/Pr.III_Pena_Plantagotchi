@@ -8,15 +8,13 @@
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body class="d-flex flex-column min-vh-100">
-
     <nav class="navbar navbar-expand-lg navbar-dark navbar-plant shadow-sm">
         <div class="container">
             <a class="navbar-brand fw-bold" href="/">🌿 Plantagotchi</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain">
                 <span class="navbar-toggler-icon"></span>
             </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                
+            <div class="collapse navbar-collapse" id="navbarMain">
                 <ul class="navbar-nav me-auto">
                     <li class="nav-item">
                         <a class="nav-link" href="/">Grădina Mea</a>
@@ -25,17 +23,24 @@
                         <a class="nav-link" href="/add">+ Adaugă Plantă</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="/cemetery">🪦 Cimitir</a>
+                        <a class="nav-link" href="/logs">Jurnal</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/cemetery">Cimitir</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="/docs" target="_blank">API Docs</a>
                     </li>
                 </ul>
-
-                <div class="d-flex align-items-center gap-3">
-                    <span class="text-white small">Grădinar: <strong>{{ user.username }}</strong></span>
+                {% if user %}
+                <div class="d-flex align-items-center text-white gap-2 flex-wrap">
+                    <span class="small">👤 {{ user.username }}</span>
+                    {% if level_info %}
+                    <span class="badge bg-light text-success border">{{ level_info.title }}</span>
+                    {% endif %}
                     <span class="xp-badge">⭐ {{ user.xp }} XP</span>
                 </div>
+                {% endif %}
             </div>
         </div>
     </nav>
@@ -44,8 +49,10 @@
         {% block content %}{% endblock %}
     </main>
 
-    <footer class="text-center text-muted py-3 border-top bg-white">
-        <small>Plantagotchi &copy; 2026 — Proiect Instrumente de Dezvoltare Software</small>
+    <footer class="bg-white border-top py-3 mt-auto">
+        <div class="container text-center text-muted small">
+            Plantagotchi — Aplicație web pentru gestionarea îngrijirii plantelor
+        </div>
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

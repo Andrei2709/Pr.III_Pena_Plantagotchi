@@ -18,13 +18,15 @@ from app.schemas import (
     PlantResponse,
 )
 from app.services import (
+    calculate_user_level,
     enrich_plant_with_health,
+    get_care_logs,
     get_cemetery_plants,
+    get_garden_stats,
     move_plant_to_cemetery,
     suggest_plant_care_with_ai,
     water_plant_in_db,
 )
-
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_FILE = Path(__file__).resolve().parent / "plant_templates.json"
@@ -41,28 +43,54 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Plantagotchi", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="Plantagotchi", version="0.4.0", lifespan=lifespan)
 
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
 
 @app.get("/", response_class=HTMLResponse)
-def home(request: Request, msg: str | None = None, alert: str = "success"):
+def home(
+    request: Request,
+    q: str | None = None,
+    status: str = "all",
+    msg: str | None = None,
+    alert: str = "success",
+):
     with get_connection() as conn:
-        user = conn.execute("SELECT * FROM users WHERE id = 1").fetchone()
+        user = dict(conn.execute("SELECT * FROM users WHERE id = 1").fetchone())
         rows = conn.execute(
             "SELECT * FROM plants WHERE is_alive = 1 ORDER BY id DESC"
         ).fetchall()
 
-    plants = [enrich_plant_with_health(dict(row)) for row in rows]
+    all_plants = [enrich_plant_with_health(dict(row)) for row in rows]
+    stats = get_garden_stats(all_plants)
+    level_info = calculate_user_level(user["xp"])
+
+    filtered_plants = all_plants
+    if q and q.strip():
+        query_lower = q.strip().lower()
+        filtered_plants = [
+            p
+            for p in filtered_plants
+            if query_lower in p["name"].lower() or query_lower in p["species"].lower()
+        ]
+
+    if status and status != "all":
+        filtered_plants = [
+            p for p in filtered_plants if p["health_status"] == status
+        ]
 
     return templates.TemplateResponse(
         request=request,
         name="index.html",
         context={
-            "user": dict(user),
-            "plants": plants,
+            "user": user,
+            "level_info": level_info,
+            "stats": stats,
+            "plants": filtered_plants,
+            "search_query": q,
+            "status_filter": status,
             "alert_msg": msg,
             "alert_type": alert,
         },
@@ -72,13 +100,14 @@ def home(request: Request, msg: str | None = None, alert: str = "success"):
 @app.get("/add", response_class=HTMLResponse)
 def add_plant_page(request: Request):
     with get_connection() as conn:
-        user = conn.execute("SELECT * FROM users WHERE id = 1").fetchone()
+        user = dict(conn.execute("SELECT * FROM users WHERE id = 1").fetchone())
 
     return templates.TemplateResponse(
         request=request,
         name="add_plant.html",
         context={
-            "user": dict(user),
+            "user": user,
+            "level_info": calculate_user_level(user["xp"]),
             "plant_templates": load_plant_templates(),
             "today": date.today().isoformat(),
         },
@@ -148,6 +177,38 @@ def bury_plant_ui(plant_id: int, death_reason: str = Form("Uscare / Udare ratatÄ
     return RedirectResponse(
         url=f"/?msg={quote_plus(text)}&alert=secondary",
         status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@app.get("/logs", response_class=HTMLResponse)
+def logs_page(request: Request):
+    with get_connection() as conn:
+        user = dict(conn.execute("SELECT * FROM users WHERE id = 1").fetchone())
+
+    return templates.TemplateResponse(
+        request=request,
+        name="logs.html",
+        context={
+            "user": user,
+            "level_info": calculate_user_level(user["xp"]),
+            "logs": get_care_logs(),
+        },
+    )
+
+
+@app.get("/cemetery", response_class=HTMLResponse)
+def cemetery_page(request: Request):
+    with get_connection() as conn:
+        user = dict(conn.execute("SELECT * FROM users WHERE id = 1").fetchone())
+
+    return templates.TemplateResponse(
+        request=request,
+        name="cemetery.html",
+        context={
+            "user": user,
+            "level_info": calculate_user_level(user["xp"]),
+            "cemetery_plants": get_cemetery_plants(),
+        },
     )
 
 
@@ -228,23 +289,12 @@ def bury_plant_api(plant_id: int, payload: PlantBuryRequest | None = None):
 def list_cemetery_api():
     return get_cemetery_plants()
 
-@app.get("/cemetery", response_class=HTMLResponse)
-def cemetery_page(request: Request):
-    with get_connection() as conn:
-        user = conn.execute("SELECT * FROM users WHERE id = 1").fetchone()
 
-    cemetery_plants = get_cemetery_plants()
+@app.get("/api/logs")
+def list_care_logs_api():
+    return get_care_logs()
 
-    return templates.TemplateResponse(
-        request=request,
-        name="cemetery.html",
-        context={
-            "user": dict(user),
-            "cemetery_plants": cemetery_plants,
-        },
-    )
 
 @app.post("/api/ai/plant-care", response_model=AIPlantCareResponse)
 def ai_suggest_plant_care(payload: AIPlantCareRequest):
     return suggest_plant_care_with_ai(payload.species)
-
