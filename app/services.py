@@ -27,7 +27,6 @@ def _get_gemini_api_key() -> str:
     return ""
 
 
-
 def calculate_plant_health(
     last_watered_str: str,
     watering_frequency_days: int,
@@ -83,15 +82,28 @@ def calculate_watering_xp(
     last_watered_str: str,
     watering_frequency_days: int,
     today: date | None = None,
-) -> int:
-    """Calculeaza variatia de XP la udare: +10 XP la timp, -5 XP la intarziere."""
+) -> tuple[int, str]:
+    """
+    Returneaza (xp_change, reason_code) la udare:
+    - already_watered: 0 XP (deja udata azi)
+    - overwatered: -5 XP (mai sunt > 2 zile pana la udare)
+    - on_time: +10 XP (0..2 zile ramase)
+    - late: -5 XP (termen depasit)
+    """
     current_date = today or date.today()
     last_watered = date.fromisoformat(last_watered_str)
-    due_date = last_watered + timedelta(days=watering_frequency_days)
 
-    if current_date <= due_date:
-        return 10
-    return -5
+    if last_watered == current_date:
+        return 0, "already_watered"
+
+    due_date = last_watered + timedelta(days=watering_frequency_days)
+    days_remaining = (due_date - current_date).days
+
+    if days_remaining > 2:
+        return -5, "overwatered"
+    if days_remaining >= 0:
+        return 10, "on_time"
+    return -5, "late"
 
 
 def water_plant_in_db(plant_id: int, today: date | None = None) -> dict | None:
@@ -108,33 +120,42 @@ def water_plant_in_db(plant_id: int, today: date | None = None) -> dict | None:
         if not plant:
             return None
 
-        xp_change = calculate_watering_xp(
+        user = conn.execute(
+            "SELECT xp FROM users WHERE id = ?", (plant["user_id"],)
+        ).fetchone()
+
+        xp_change, status_code = calculate_watering_xp(
             last_watered_str=plant["last_watered"],
             watering_frequency_days=plant["watering_frequency_days"],
             today=current_date,
         )
 
-        # Actualizam data ultimei udari
+        # Daca a fost deja udata azi, oprim spam-ul de XP si jurnal
+        if status_code == "already_watered":
+            return {
+                "plant_id": plant_id,
+                "plant_name": plant["name"],
+                "last_watered": plant["last_watered"],
+                "xp_change": 0,
+                "status_code": status_code,
+                "total_xp": user["xp"],
+            }
+
         conn.execute(
             "UPDATE plants SET last_watered = ? WHERE id = ?",
             (today_iso, plant_id),
         )
 
-        # Salvam actiunea in istoricul care_logs
+        action_label = "Udare (supra-udare)" if status_code == "overwatered" else "Udare"
         conn.execute(
             """
             INSERT INTO care_logs (plant_id, action, action_date, xp_change)
             VALUES (?, ?, ?, ?)
             """,
-            (plant_id, "Udare", today_iso, xp_change),
+            (plant_id, action_label, today_iso, xp_change),
         )
 
-        # Actualizam XP-ul utilizatorului (minim 0 XP)
-        user = conn.execute(
-            "SELECT xp FROM users WHERE id = ?", (plant["user_id"],)
-        ).fetchone()
         new_xp = max(0, user["xp"] + xp_change)
-
         conn.execute(
             "UPDATE users SET xp = ? WHERE id = ?",
             (new_xp, plant["user_id"]),
@@ -147,6 +168,7 @@ def water_plant_in_db(plant_id: int, today: date | None = None) -> dict | None:
             "plant_name": plant["name"],
             "last_watered": today_iso,
             "xp_change": xp_change,
+            "status_code": status_code,
             "total_xp": new_xp,
         }
 
@@ -415,3 +437,40 @@ def get_care_logs(limit: int = 50) -> list[dict]:
         ).fetchall()
 
     return [dict(row) for row in rows]
+
+def restore_plant_from_cemetery(
+    plant_id: int,
+    today: date | None = None,
+) -> dict | None:
+    """Restaureaza o planta din Cimitir inapoi in gradina activa."""
+    current_date = today or date.today()
+    today_iso = current_date.isoformat()
+
+    with get_connection() as conn:
+        plant = conn.execute(
+            "SELECT * FROM plants WHERE id = ? AND is_alive = 0",
+            (plant_id,),
+        ).fetchone()
+
+        if not plant:
+            return None
+
+        conn.execute(
+            """
+            UPDATE plants
+            SET is_alive = 1, death_reason = NULL, death_date = NULL, last_watered = ?
+            WHERE id = ?
+            """,
+            (today_iso, plant_id),
+        )
+
+        conn.execute(
+            """
+            INSERT INTO care_logs (plant_id, action, action_date, xp_change)
+            VALUES (?, ?, ?, ?)
+            """,
+            (plant_id, "Restaurată din Cimitir", today_iso, 0),
+        )
+
+        conn.commit()
+        return {"id": plant_id, "name": plant["name"], "species": plant["species"]}

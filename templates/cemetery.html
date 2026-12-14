@@ -6,7 +6,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
     <div>
         <h1 class="h3 mb-1 text-secondary">🪦 Cimitirul Plantelor</h1>
-        <p class="text-muted mb-0">Istoricul plantelor arhivate (Soft Delete) — datele lor rămân salvate în baza de date.</p>
+        <p class="text-muted mb-0">Istoricul plantelor arhivate (Soft Delete) — le poți restaura oricând în grădină.</p>
     </div>
     <a href="/" class="btn btn-outline-success">
         ← Înapoi la Grădină
@@ -32,10 +32,16 @@
                     <div class="fw-semibold text-dark">{{ plant.death_reason }}</div>
                 </div>
 
-                <ul class="list-unstyled small text-muted mb-0 mt-auto">
+                <ul class="list-unstyled small text-muted mb-4">
                     <li class="mb-1">💧 <strong>Ultima udare:</strong> {{ plant.last_watered }}</li>
                     <li>📅 <strong>Data arhivării:</strong> {{ plant.death_date }}</li>
                 </ul>
+
+                <form action="/plants/{{ plant.id }}/restore-ui" method="post" class="mt-auto">
+                    <button type="submit" class="btn btn-outline-success btn-sm w-100 fw-semibold">
+                        🌱 Restaurează în Grădină
+                    </button>
+                </form>
             </div>
         </div>
     </div>

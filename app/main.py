@@ -24,9 +24,11 @@ from app.services import (
     get_cemetery_plants,
     get_garden_stats,
     move_plant_to_cemetery,
+    restore_plant_from_cemetery,
     suggest_plant_care_with_ai,
     water_plant_in_db,
 )
+
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_FILE = Path(__file__).resolve().parent / "plant_templates.json"
@@ -151,11 +153,20 @@ def water_plant_ui(plant_id: int):
             status_code=status.HTTP_303_SEE_OTHER,
         )
 
-    if result["xp_change"] > 0:
-        text = f"💧 Ai udat planta „{result['plant_name']}” la timp! (+{result['xp_change']} XP)"
+    code = result["status_code"]
+    name = result["plant_name"]
+
+    if code == "already_watered":
+        text = f"ℹ️ Planta „{name}” a fost deja udată astăzi! (0 XP — revino la următorul termen)"
+        alert_type = "info"
+    elif code == "on_time":
+        text = f"💧 Ai udat planta „{name}” la timp! (+{result['xp_change']} XP)"
         alert_type = "success"
+    elif code == "overwatered":
+        text = f"⚠️ Supra-udare! Planta „{name}” nu avea nevoie de apă încă ({result['xp_change']} XP)."
+        alert_type = "warning"
     else:
-        text = f"💧 Ai udat planta „{result['plant_name']}” cu întârziere ({result['xp_change']} XP)."
+        text = f"💧 Ai udat planta „{name}” cu întârziere ({result['xp_change']} XP)."
         alert_type = "warning"
 
     return RedirectResponse(
@@ -178,6 +189,32 @@ def bury_plant_ui(plant_id: int, death_reason: str = Form("Uscare / Udare ratat�
         url=f"/?msg={quote_plus(text)}&alert=secondary",
         status_code=status.HTTP_303_SEE_OTHER,
     )
+
+
+@app.post("/plants/{plant_id}/restore-ui")
+def restore_plant_ui(plant_id: int):
+    result = restore_plant_from_cemetery(plant_id=plant_id)
+    if not result:
+        return RedirectResponse(
+            url=f"/?msg={quote_plus('Planta nu a fost găsită în Cimitir.')}&alert=danger",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
+    text = f"🌱 Planta „{result['name']}” a fost restaurată în Grădină!"
+    return RedirectResponse(
+        url=f"/?msg={quote_plus(text)}&alert=success",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+@app.post("/plants/{plant_id}/restore")
+def restore_plant_api(plant_id: int):
+    result = restore_plant_from_cemetery(plant_id=plant_id)
+    if not result:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Planta nu a fost gasita in Cimitir.",
+        )
+    return result
 
 
 @app.get("/logs", response_class=HTMLResponse)
